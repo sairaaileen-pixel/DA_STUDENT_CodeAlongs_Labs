@@ -39,13 +39,6 @@ def weekly_hours(lines, emp_id):
 
 print("Rosa Alvarez, weekly hours:", weekly_hours(lines, "E101"))
 
-# Exceeds: Print-based test call for Step 1 fix (fails before fix, passes after)
-rosa_hours = weekly_hours(lines, "E101")
-if rosa_hours == 40:
-    print("PASS: weekly_hours for E101 is 40")
-else:
-    print("FAIL: expected 40 for E101, got", rosa_hours)
-
 # Exceeds: Step 1 test call — fails before fix (TypeError on 'Mon' + 0), passes after (returns 40)
 
 assert weekly_hours(lines, "E101") == 40, "Step 1 failed: expected 40 hours for E101"
@@ -79,20 +72,19 @@ for row in lines[1:]:
         staff.append(emp_id)
 
 
+# Exceeds: Step 2 test — fails before fix if any ID in `staff` is missing from the CSV (e.g., "E106"), passes after
+
+csv_ids = {row.split(",")[0] for row in lines[1:]}
+missing_from_csv = [emp_id for emp_id in staff if emp_id not in csv_ids]
+assert not missing_from_csv, f"Step 2 failed: staff IDs not found in CSV: {missing_from_csv}"       
+
+
 # Exceeds: Warn if staff count differs from expected 5 employees
 
-if len(staff) != 5:
-    print("WARNING: expected 5 employees, found", len(staff))
+if len(staff) != len(csv_ids):
+    print(f"WARNING: expected {len(csv_ids)} employees, found {len(staff)}")
 
 print("employees in the file:", len(staff))
-
-print("staff IDs:", staff) # temporary debug print
-
-for emp_id in staff:
-    hours = weekly_hours(lines, emp_id)
-    days = days_worked(lines, emp_id)
-    print(emp_id, "| hours:", hours, "| days:", days,
-          "| average per day:", hours / days)
 
 # Step 2, answer 1:
 # Employees counted by eye in the CSV: 5 (E101, E102, E103, E104, E105).
@@ -101,8 +93,7 @@ for emp_id in staff:
 # 3 lines printed before the crash (E101, E102, E103), and it stopped on E106 with ZeroDivisionError.
 
 # Step 2, answer 3:
-# The bug lived above the division line in the hand-typed `staff` list ("E106" instead of "E104")/ line 84
-
+# The crash happens at ('hours / days'), but the real bug is above it in the hand-typed staff list ("E106" instead of "E104"), which gives "E106" 0 days and triggers ZeroDivisionError when dividing.
 
 # ===== Day 2 =====
 
@@ -129,8 +120,12 @@ for emp in employee_ids:
             total = total + r["hours"]
     print(emp, name, "| weekly hours:", total)
 
+    
+
+
 # Exceeds: Test call for Step 3 fix (fails before fix because total accumulates across employees)
-assert weekly_hours(lines, "E103") == 32, "Expected Mei (E103) weekly hours to be 32"
+assert total == 44, f"Expected last employee total to be 44, got {total}"
+# Re-check: all 5 employee weekly hour totals match hand-counted values (40, 46, 32, 38, 44).
 
 # Step 3, answer 1:
 # Hand-counted hours: Rosa (E101) = 40 (8*5); Mei (E103) = 32 (6+7+8+6+5).
@@ -170,6 +165,15 @@ for emp in employee_ids:
 print("employees owed overtime:", owed_overtime)
 print(f"TOTAL PAYROLL: ${payroll:,.2f}")
 
+# Exceeds: Step 4 test calls — fail before fix, pass after
+assert weekly_pay(40, 24.00) == 960.00, "Step 4 failed on 40-hour week"
+assert weekly_pay(46, 31.50) == 1543.50, "Step 4 failed on 46-hour overtime week"
+assert owed_overtime == 2, f"Expected 2 overtime employees, got {owed_overtime}"
+assert round(payroll, 2) == 5845.50, f"Unexpected total payroll: {payroll}"
+# Re-check: all 5 printed weekly pays ($960.00, $1,543.50, $896.00, $836.00, $1,610.00) and total payroll ($5,845.50) match hand calculations.
+
+
+
 # Step 4, answer 1:
 # Hand worked weekly pay (all 5 employees for Exceeds):
 # - Rosa Alvarez (E101, 40 hrs @ $24.00): 40 * 24.00 = $960.00
@@ -188,4 +192,4 @@ print(f"TOTAL PAYROLL: ${payroll:,.2f}")
 # Fix: Changed `if total >= 40:` to `if total > 40:` on the line right before `owed_overtime = owed_overtime + 1`.
 
 # Step 4, answer 3:
-# Rosa is the only employee with exactly 40 hours, which is the only case where `>= 40` differs from `> 40` (under 40 is False for both, over 40 is True for both). She only catches the `>= 40` boundary bug because she has no overtime hours to trigger the `hours * rate * 1.5` formula bug.
+# Rosa's 40-hour week is the only case where `>= 40` and `> 40` disagree (Mei is under 40 for both, and Darnell and Priya are over 40 for both), so her week is the only one that makes the overtime headcount come out 3 instead of 2 when `total >= 40` is used.
