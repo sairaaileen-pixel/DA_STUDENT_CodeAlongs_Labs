@@ -82,6 +82,8 @@ def build_lookup(tools):
 lookup = build_lookup(large_batch)
 print(find_by_name_linear(large_batch, "Tool99999").tool_name)
 print(lookup.get("Tool99999").tool_name)
+print(find_by_name_linear(large_batch, "NotThere"))
+print(lookup.get("NotThere"))
 
 # ===== Step 3: Put a Stopwatch on Both Searches at All Three Sizes and Record the Numbers =====
 # Predict the pattern before running: which column should grow as size
@@ -90,10 +92,8 @@ print(lookup.get("Tool99999").tool_name)
 import time  # Python's built-in module; time.perf_counter() is new
 
 # Predict first: which time grows with size? Write it here:
-# Prediction:
-#  Linear search time (linear_time) will grow proportionally with the batch size (O(N)),
-#  while dictionary lookup time (dict_time) 
-#  will stay flat (O(1)) because hash table lookups do not depend on the number of items stored.
+# Linear search time (linear_time) will grow proportionally with batch size in O(n) worst-case time when searching for a missing target,
+# while dictionary lookup time (dict_time) will stay roughly flat in O(1) average-case time regardless of batch size.
 
 pairs = [
     (10, small_batch),
@@ -118,29 +118,10 @@ for size, batch in pairs:
 # 1000 9.891299999997827e-05 1.0270000000422996e-06
 # 100000 0.008113929999999936 3.1560000000041555e-06
 
-# Test AI-optimized linear search
-
-def find_by_name_linear_optimized(tools, name):
-    return next((tool for tool in tools if tool.tool_name == name), None)
-
-start = time.perf_counter()
-find_by_name_linear(batch, "NotThere")
-orig_time = time.perf_counter() - start
-
-
-
-start = time.perf_counter()
-find_by_name_linear_optimized(batch, "NotThere")
-opt_time = time.perf_counter() - start
-
-
-print(f"Size {size} | Original: {orig_time:.6f}s | Optimized: {opt_time:.6f}s")
-
 # ===== Step 4: Answer Your Manager's Question in One Sentence, in Big-O Terms =====
 
 # Your answer:
-# No, a linear search will not be fine at 100,000 records due to O(N) scaling, but it will remain fine using a dictionary lookup because of its O(1) constant time.
-
+# From 1,000 to 100,000 records (100x the input), my linear scan grew from ~0.000099s to ~0.00811s (~82x, O(n)), while the dictionary lookup stayed around 0.000001-0.000003s (O(1) average-case), so the dictionary version holds up at 100,000 and the linear scan keeps slowing in proportion to size.
 
 # ===== Step 5: Optional Stretch: Ask an AI How to Speed Up Your Linear Scan, Then Make It Prove It =====
 # Stretch work only - beyond the core lab budget. Take it if you finish
@@ -148,13 +129,37 @@ print(f"Size {size} | Original: {orig_time:.6f}s | Optimized: {opt_time:.6f}s")
 # AI-literacy lesson, now applied to a code-optimization claim instead of a
 # chatbot fact claim.
 
-# Your answer:
-# An AI suggested using a generator expression with next() to speed up the linear scan. 
-# However, when tested at 100,000 items, the optimized version (0.023351s) was actually slightly slower than the original for-loop (0.016703s).
-# This proves that minor code tricks cannot fix O(N) growth; only switching to a dictionary lookup (O(1)) actually solves the scaling problem.
 
-# Terminal output: 
-# Size 100000 | Original: 0.016703s | Optimized: 0.023351s
+
+# ===== Step 5: Optional Stretch: Ask an AI How to Speed Up Your Linear Scan, Then Make It Prove It =====
+
+def find_by_name_linear_optimized(tools, name):
+    return next((tool for tool in tools if tool.tool_name == name), None)
+
+trials = 5
+orig_times = []
+opt_times = []
+
+for _ in range(trials):
+    start = time.perf_counter()
+    find_by_name_linear(large_batch, "NotThere")
+    orig_times.append(time.perf_counter() - start)
+
+    start = time.perf_counter()
+    find_by_name_linear_optimized(large_batch, "NotThere")
+    opt_times.append(time.perf_counter() - start)
+
+best_orig = min(orig_times)
+best_opt = min(opt_times)
+print(f"Size 100000 (best of {trials}) | Original: {best_orig:.6f}s | next(): {best_opt:.6f}s")
+
+# Terminal output:
+# Size 100000 (best of 5) | Original: 0.006086s | next(): 0.005955s
+
+# Your answer:
+# An AI suggested using next() with a generator expression to speed up the linear scan.
+# In a best-of-5 test at 100,000 items (Original = 0.006086s vs. next() = 0.005955s), next() made no meaningful difference (~0.000131s / ~2% variance).
+# Because the target is missing, next() still iterates through every element before returning None, so it stays O(n) and only a dictionary lookup (O(1) average-case) avoids linear growth.
 
 # ----- Share Out -----
 # Last 15 minutes, back together as a class. Bring:
@@ -177,25 +182,23 @@ print(f"Size {size} | Original: {orig_time:.6f}s | Optimized: {opt_time:.6f}s")
 #
 # Be ready to answer "why did you do it that way?"
 
-# Your notes for the share out:
 #  Your notes for the share out:
 #
-# 1. Raw Timings (Linear O(N) vs. Dictionary O(1)):
-#    - Size 10:      Linear = 0.000011s | Dict = 0.000002s
-#    - Size 1,000:   Linear = 0.000059s | Dict = 0.0000005s
-#    - Size 100,000: Linear = 0.009701s | Dict = 0.000004s
+# 1. Raw Timings (Linear Search O(n) vs. Dictionary Lookup O(1) Average-Case, single run in Step 3):
+#    - Input Size 10:      Linear Search = ~0.000015s (1.52e-5s) | Dictionary Lookup = ~0.000003s (2.69e-6s)
+#    - Input Size 1,000:   Linear Search = ~0.000099s (9.89e-5s) | Dictionary Lookup = ~0.000001s (1.03e-6s)
+#    - Input Size 100,000: Linear Search = ~0.008114s (8.11e-3s) | Dictionary Lookup = ~0.000003s (3.16e-6s)
 #
 # 2. Trends and Tipping Point:
-#    - Linear search grew noticeably as the batch scaled (jumping to ~9.7 ms).
-#    - Dictionary lookup stayed completely flat (~0.000004s) at every size.
-#    - Tipping point: At 100,000 items, the gap stopped being subtle—dictionary lookup was over 2,000x faster.
+#    - Linear Search grew noticeably as Input Size scaled from 1,000 to 100,000 (100x input size -> ~82x growth, O(n) Complexity).
+#    - Dictionary Lookup stayed roughly flat (~0.000001s to ~0.000003s, O(1) Average-Case Complexity) across all three sizes.
+#    - Tipping point: The gap was already around 100x at 1,000 records (~99 us vs. ~1 us), but at 100,000 records it shifts to milliseconds vs. microseconds (~8.11 ms vs. ~0.003 ms), where the difference is clearly noticeable instead of hidden in sub-millisecond noise.
 #
 # 3. Why It Happens & Why We Tested This Way:
-#    - Searched for a target not in the list ("NotThere") to force the worst-case scenario; otherwise, an early match makes linear search look falsely fast.
-#    - Linear slows down because it checks items one by one O(N); dictionary stays flat because hash tables jump straight to the key O(1).
+#    - Searched for a missing target ("NotThere") to test the worst case; finding an early match would mask how Complexity behaves at scale.
+#    - Linear Search steps through elements one by one in O(n), whereas Dictionary Lookup uses hash keys for O(1) Average-Case access regardless of Input Size.
 #
 # 4. AI Stretch Test (next() generator expression):
-#    - AI claimed using next() would speed up the linear scan.
-#    - My numbers proved it wrong: Original = 0.016703s vs. AI-Optimized = 0.023351s (actually slower at 100,000 items).
-#    - Takeaway: Syntax shortcuts can't fix O(N) growth; only switching to an O(1) dictionary solves the scaling bottleneck.
-# 
+#    - AI suggested next() with a generator expression to speed up Linear Search.
+#    - Best-of-5 results at 100,000 items (fastest of 5 trials, so lower than Step 3's single run): Original = 0.006086s vs. next() = 0.005955s (no meaningful difference; ~0.000131s / ~2% variance).
+#    - Takeaway: Using next() still checks every element before returning None on a missing target, so it stays O(n) Complexity; only a Dictionary Lookup gives O(1) Average-Case speed as data scales.
