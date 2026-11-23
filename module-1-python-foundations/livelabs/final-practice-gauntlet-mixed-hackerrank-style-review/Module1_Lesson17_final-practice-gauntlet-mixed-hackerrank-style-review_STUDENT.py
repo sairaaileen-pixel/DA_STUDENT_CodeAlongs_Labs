@@ -4,7 +4,7 @@
 # ===== 1. A Tool Class =====
 # Write a Tool class with a name, a count, and is_low().
 print('----- 1. A Tool Class -----')
-# TODO: define a Tool class with a one-line docstring
+# define a Tool class with a one-line docstring
 class Tool:
     """A tool and its available count."""
 # TODO: __init__(self, name, count) stores both as attributes
@@ -13,10 +13,10 @@ class Tool:
      self.count = count
 
     def is_low(self):
-       if self.count <= 1:
-          return True
+     return self.count <= 1
+
     def __repr__(self):
-       return f"Tool: ({self.name!r}, Count: {self.count})"
+     return f"Tool: ({self.name!r}, Count: {self.count})"
     
        
       
@@ -53,7 +53,7 @@ def check_line(line):
    """Check if a line is valid. Return why or None."""
 # TODO: split the stripped line on commas; uppercase the command
    fields = line.strip(). split(",")
-   command = fields[0].upper
+   command = fields[0].strip().upper()
 # TODO: unknown command? print why and return None
    if command not in FIELDS:
       print(f"Skipped: unknown command {fields[0]}")
@@ -69,9 +69,7 @@ def check_line(line):
       except ValueError:
          print(f"Skipped: count {fields[2]} is nort a number")
          return None
-      return fields
-    
-     
+      return fields  
       
 # TODO: return the fields list when every check passes
 
@@ -81,7 +79,7 @@ for line in ["add,drill,2", "LEND,saw", "ADD,saw", "ADD,saw,two", "FIX,drill"]:
 
 # PREDICT before you run: Which of the five lines come back as None?
 # Your answer:
-#
+# [1], [2], [3]
 # DISCUSS: Why check field count before calling int()?
 # Your answer:
 #
@@ -96,9 +94,37 @@ print('----- 3. Build the Shelf -----')
 # TODO: ADD: restock if the name is in tools, else make a new Tool
 # TODO: LEND: skip with a message if missing or count is 0
 # TODO: otherwise subtract 1; return tools at the end
-def apply_lines(lines):
-   """"""
 
+def apply_lines(lines):
+   """Apply ADD and LEND lines to build a dictionary of Tool objects."""
+   tools = {}
+   for line in lines:
+       parsed = check_line(line)
+
+       if parsed is None:
+         continue
+   
+       command = parsed[0]
+       if command == "ADD":
+          _, name, qty = parsed
+          if name in tools:
+             tools[name].count += qty
+          else:
+             tools[name] = Tool(name, qty)
+       elif command == "LEND":
+           _, name = parsed
+           if name not in tools or tools[name].count <= 0:
+               print(f"Skipped: cannot lend {name} (missing or out of stock)")
+               continue
+
+
+       tools[name].count -= 1
+
+   return tools
+
+      
+      
+   
 
 lines = ["ADD,drill,2", "ADD,saw,1", "add,drill,1",
          "LEND,saw", "LEND,saw", "LEND,ladder"]
@@ -123,6 +149,12 @@ import json
 # TODO: turn each Tool in tools.values() into a dict, in a list
 # TODO: write the list to path with json.dump(..., indent=2)
 # TODO: return how many rows were written
+def save_json(tools, path):
+    """Write Tool objects to path as a JSON list of dicts and return row count."""
+    rows = [{"name": tool.name, "count": tool.count} for tool in tools.values()]
+    with open(path, "w") as f:
+        json.dump(rows, f, indent=2)
+    return len(rows)
 
 
 print(save_json(tools, "tools.json"))
